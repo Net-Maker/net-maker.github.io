@@ -5,11 +5,11 @@
 
 # Appearance
 appearance:
-  mode: system
-  color: emerald
+  mode: light
+  color: blue
 
 # Increment when homepage static assets change so browsers do not reuse stale files.
-asset_version: "20260806-publication-room-v3"
+asset_version: "research-blue-v1"
 
 # SEO
 marketing:
@@ -38,6 +38,7 @@ header:
     show_search: false
     show_theme_chooser: true
     logo:
+      filename: "cube.svg"
       text: "Jiaxin Wang"
 
 # Site footer

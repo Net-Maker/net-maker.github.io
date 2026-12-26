@@ -2,58 +2,61 @@
 {{ $author := site.GetPage "/authors/admin" }}
 {{ $avatar := $author.Resources.GetMatch "avatar.jpg" }}
 {{ $avatarSmall := $avatar.Fill "128x128 Center webp" }}
+{{ $arrow := partial "functions/get_icon" (dict "name" "arrow-up-right" "attributes" "aria-hidden=true") }}
 
 <main class="research-home">
   <section class="research-hero" aria-labelledby="hero-title">
     <div class="hero-grid">
       <div class="hero-copy">
-        <p class="eyebrow"><span></span> Computer Graphics · 3D Vision</p>
-        <h1 id="hero-title">Jiaxin Wang</h1>
-        <p class="hero-cn">王佳鑫</p>
+        <h1 id="hero-title">Jiaxin Wang <span lang="zh-Hans">王佳鑫</span></h1>
         <div class="hero-affiliation">
-          <img src="{{ $avatarSmall.RelPermalink }}" alt="Portrait of Jiaxin Wang" width="64" height="64">
-          <p>
-            <strong>PhD Student</strong>
-            <span><a href="https://www.westlake.edu.cn/">Westlake University</a></span>
-          </p>
+          <img src="{{ $avatarSmall.RelPermalink }}" alt="Portrait of Jiaxin Wang" width="60" height="60">
+          <p>PhD Student at <a href="https://www.westlake.edu.cn/">Westlake University</a></p>
         </div>
         <div class="hero-lede">
           <p>
-            I am a PhD student at Westlake University, advised by <a href="https://yuliangxiu.cn/">Prof. Yuliang Xiu</a>.
-            I studied Computer Science at Hangzhou Dianzi University (2020–2024), where I began my
-            research journey with <a href="https://weichnn.github.io/">Prof. Weichen Dai</a>, before joining Westlake as a
-            Research Assistant (2024–2026) under the joint mentorship of Yuliang Xiu, Anpei Chen,
-            Cheng Lin, and Zhiyang Dou.
+            I study how to represent, reconstruct, and animate 3D and 4D scenes.
+            <span>My PhD advisor is <a href="https://xiuyuliang.cn/">Prof. Yuliang Xiu</a>.</span>
           </p>
           <p>
-            My work focuses on representations and reconstruction for 3D and 4D worlds. I am always
-            open to new collaborations—and equally happy to exchange ideas about cooking.
+            From 2024 to 2026, I was a research assistant at Westlake, mentored by
+            <a href="https://xiuyuliang.cn/">Yuliang Xiu</a>, <a href="https://apchenstu.github.io/">Anpei Chen</a>,
+            <a href="https://clinplayer.github.io/">Cheng Lin</a>, and <a href="https://frank-zy-dou.github.io/">Zhiyang Dou</a>.
+            <span>I studied computer science at Hangzhou Dianzi University (2020–2024), where I began my research with
+            <a href="https://weichnn.github.io/">Prof. Weichen Dai</a>.</span>
           </p>
         </div>
         <div class="hero-actions" aria-label="Profile links">
-          <a class="button-primary" href="#publications">Selected work <span aria-hidden="true">↓</span></a>
-          <a class="button-quiet" href="mailto:wangjiaxin@westlake.edu.cn">Email</a>
-          <a class="button-quiet" href="https://github.com/Net-Maker" rel="me">GitHub</a>
-          <a class="button-quiet" href="/uploads/resume.pdf">CV</a>
+          <a class="button-primary" href="#publications">Selected work {{ partial "functions/get_icon" (dict "name" "arrow-down" "attributes" "aria-hidden=true") }}</a>
+          <a href="mailto:wangjiaxin@westlake.edu.cn">{{ partial "functions/get_icon" (dict "name" "envelope" "attributes" "aria-hidden=true") }} Email</a>
+          <a href="https://github.com/Net-Maker" rel="me">{{ partial "functions/get_icon" (dict "name" "brands/github" "attributes" "aria-hidden=true") }} GitHub</a>
         </div>
       </div>
 
-      <div class="hero-visual" aria-label="Interactive Gaussian point cloud and skeleton visualization">
-        <canvas id="research-scene" data-actor-asset="/assets/actor01-frame773.d3dg?v={{ site.Params.asset_version }}"></canvas>
-        <div class="scene-fallback" aria-hidden="true">
-          <span></span><span></span><span></span><span></span><span></span>
+      <div class="hero-visual">
+        <div class="actor-stage">
+          <img class="actor-poster" src="/images/actor01-blue.png" alt="A human figure reconstructed as a blue point cloud" width="1058" height="900">
+          <canvas id="research-scene" data-actor-asset="/assets/actor01-frame773.d3dg?v=20260806" tabindex="0" aria-label="3D human reconstruction. Drag or use the left and right arrow keys to rotate."></canvas>
+        </div>
+        <div class="scene-modes" role="group" aria-label="3D representation" hidden>
+          <button type="button" data-mode="points" aria-pressed="true">Points</button>
+          <button type="button" data-mode="rig" aria-pressed="false">Rig</button>
+          <button type="button" data-mode="both" aria-pressed="false">Both</button>
         </div>
       </div>
     </div>
   </section>
 
   <section class="updates section-shell" id="news" aria-labelledby="news-title">
-    <div class="section-index">01</div>
     <div class="section-heading">
-      <p class="eyebrow">Latest</p>
+      <span class="section-index" aria-hidden="true">01</span>
       <h2 id="news-title">News</h2>
     </div>
     <div class="update-list">
+      <div class="update-row">
+        <time datetime="2026-10-23">2026.10</time>
+        <p>Invited talk on <a href="https://cookmaker.cn/gaussianimate/">GaussiAnimate</a> at <strong>Apple Munich Vision Lab</strong>, hosted by <a href="https://seva100.github.io/">Artem Sevastopolsky</a>.</p>
+      </div>
       <div class="update-row">
         <time datetime="2026-07">2026.07</time>
         <p><strong>GaussiAnimate</strong> has been accepted to the SIGGRAPH Asia 2026 Conference Track.</p>
@@ -70,13 +73,10 @@
   </section>
 
   <section class="publications section-shell" id="publications" aria-labelledby="publications-title">
-    <div class="section-index">02</div>
     <div class="section-heading publications-heading">
-      <div>
-        <p class="eyebrow">Selected work</p>
-        <h2 id="publications-title">Publications</h2>
-      </div>
-      <a class="section-link" href="/publication/">View all <span aria-hidden="true">↗</span></a>
+      <span class="section-index" aria-hidden="true">02</span>
+      <h2 id="publications-title">Publications</h2>
+      <a class="section-link" href="/publication/">View all {{ $arrow }}</a>
     </div>
 
     <div class="publication-list">
@@ -86,20 +86,17 @@
           {{ if .interactive }}
           <div class="project-room" aria-hidden="true">
             <canvas class="project-room-canvas"></canvas>
-            <div class="room-grid"></div>
+            <button type="button" class="room-close" aria-label="Close the 3D scene">{{ partial "functions/get_icon" (dict "name" "x-mark" "attributes" "aria-hidden=true") }}</button>
             <span class="room-label">{{ .short_title }} / 3D study</span>
             <span class="room-hint">{{ if .asset }}Drag to rotate{{ else if .model }}Live asset{{ else }}3D preview{{ end }}</span>
           </div>
-          <button class="publication-image publication-door" type="button" aria-expanded="false" aria-label="Open the {{ .short_title }} 3D scene">
+          <button class="publication-image publication-door" type="button" disabled aria-expanded="false" aria-label="Open the {{ .short_title }} 3D scene">
             <img src="{{ .image }}" alt="{{ .image_alt }}" loading="lazy">
-            <span class="image-index">{{ .index }}</span>
-            {{ if .featured }}<span class="featured-mark">Latest</span>{{ end }}
-            <span class="door-cue" aria-hidden="true">Explore in 3D ↗</span>
+            <span class="door-cue" aria-hidden="true">{{ partial "functions/get_icon" (dict "name" "cube") }} Explore in 3D</span>
           </button>
           {{ else }}
           <a class="publication-image publication-image-static" href="{{ .primary_url }}"{{ if strings.HasPrefix .primary_url "http" }} target="_blank" rel="noopener"{{ end }}>
             <img src="{{ .image }}" alt="{{ .image_alt }}" loading="lazy">
-            <span class="image-index">{{ .index }}</span>
           </a>
           {{ end }}
         </div>
@@ -112,9 +109,9 @@
           <p class="publication-summary">{{ .summary }}</p>
           <div class="publication-links">
             {{ range .links }}
-            <a href="{{ .url }}" {{ if strings.HasPrefix .url "http" }}target="_blank" rel="noopener"{{ end }}>{{ .label }} <span aria-hidden="true">↗</span></a>
+            <a href="{{ .url }}" {{ if strings.HasPrefix .url "http" }}target="_blank" rel="noopener"{{ end }}>{{ .label }} {{ $arrow }}</a>
             {{ end }}
-            {{ if .interactive }}<button class="room-toggle" type="button" aria-label="Toggle {{ .short_title }} 3D scene">3D scene <span aria-hidden="true">↗</span></button>{{ end }}
+            {{ if .interactive }}<button class="room-toggle" type="button" aria-expanded="false">3D scene {{ $arrow }}</button>{{ end }}
           </div>
         </div>
       </article>
@@ -122,12 +119,30 @@
     </div>
   </section>
 
-  <section class="contact-strip" aria-label="Contact">
-    <div>
-      <p class="eyebrow">Open to collaboration</p>
-      <h2>Let’s make ideas visible.</h2>
+  <section class="updates section-shell" id="academic-service" aria-labelledby="academic-service-title">
+    <div class="section-heading">
+      <span class="section-index" aria-hidden="true">03</span>
+      <h2 id="academic-service-title">Academic Service</h2>
     </div>
-    <a href="mailto:wangjiaxin@westlake.edu.cn">wangjiaxin@westlake.edu.cn <span aria-hidden="true">↗</span></a>
+    <div class="update-list">
+      <div class="update-row">
+        <p><strong>Reviewer</strong></p>
+        <p>ICCV / ECCV / CVPR / SIGGRAPH Asia / ACM MM / AAAI</p>
+      </div>
+      <div class="update-row">
+        <p><strong>Honor</strong></p>
+        <p><strong>CVPR 2026 Outstanding Reviewer</strong></p>
+      </div>
+    </div>
+  </section>
+
+  <section class="contact-strip section-shell" aria-labelledby="contact-title">
+    <div>
+      <h2 id="contact-title">Contact</h2>
+      <p>I’m always open to new collaborations and happy to swap ideas about cooking.</p>
+      <a href="mailto:wangjiaxin@westlake.edu.cn">wangjiaxin@westlake.edu.cn {{ $arrow }}</a>
+    </div>
+    <canvas id="contact-knot" aria-hidden="true"></canvas>
   </section>
 </main>
 {{ end }}
