@@ -10,8 +10,8 @@ main:
   - name: Publications
     url: /#publications
     weight: 20
-  - name: Experience
-    url: /experience/
+  - name: Service
+    url: /#academic-service
     weight: 30
   - name: CV
     url: /uploads/resume.pdf

@@ -1,3 +1,19 @@
 {{ if .IsHome }}
+  <script>
+    (() => {
+      const menu = document.querySelector("#nav-menu");
+      const toggle = document.querySelector("#nav-toggle");
+      if (!menu || !toggle) return;
+      menu.addEventListener("click", event => {
+        if (event.target.closest("a")) toggle.checked = false;
+      });
+      document.addEventListener("keydown", event => {
+        if (event.key === "Escape" && toggle.checked) {
+          toggle.checked = false;
+          toggle.focus();
+        }
+      });
+    })();
+  </script>
   <script type="module" src="{{ "js/research-scene.js" | relURL }}?v={{ site.Params.asset_version }}"></script>
 {{ end }}

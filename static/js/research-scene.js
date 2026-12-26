@@ -1,15 +1,12 @@
 import * as THREE from "three";
-import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { actorCloud, addCaptureSpace, initKnot } from "./research-art.js";
 
 const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-const darkMode = window.matchMedia("(prefers-color-scheme: dark)").matches;
 const colors = {
-  green: darkMode ? 0x91c2b4 : 0x2f7164,
-  deep: darkMode ? 0xdbe9e4 : 0x153f36,
-  orange: darkMode ? 0xee9673 : 0xd76b43,
-  pale: darkMode ? 0x263a33 : 0xdce8e2,
-  skeleton: darkMode ? 0xff8a78 : 0xc83f38,
-  bone: darkMode ? 0xb1ddce : 0x86c8b3,
+  blue: 0x0071e3,
+  pale: 0xbadfff,
+  skeleton: 0x0045af,
+  bone: 0x45a5ff,
 };
 
 function fitRenderer(renderer, camera, host) {
@@ -18,7 +15,7 @@ function fitRenderer(renderer, camera, host) {
   renderer.setSize(width, height, false);
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.7));
   if (camera.isOrthographicCamera) {
-    const halfHeight = (camera.userData.viewHeight || 6) * 0.5;
+    const halfHeight = Math.max(camera.userData.viewHeight, 6.12 * height / width) * .5;
     const halfWidth = halfHeight * (width / height);
     camera.left = -halfWidth;
     camera.right = halfWidth;
@@ -30,7 +27,7 @@ function fitRenderer(renderer, camera, host) {
   camera.updateProjectionMatrix();
 }
 
-function makeSoftPoints(count, sampler, colorA = colors.green, colorB = colors.orange) {
+function makeSoftPoints(count, sampler, colorA = colors.blue, colorB = colors.pale) {
   const positions = new Float32Array(count * 3);
   const pointColors = new Float32Array(count * 3);
   const a = new THREE.Color(colorA);
@@ -58,7 +55,7 @@ function addSkeleton(group, points, edges, scale = 1) {
   bones.renderOrder = 4;
   skeleton.add(bones);
   const sphere = new THREE.SphereGeometry(0.055 * scale, 10, 10);
-  const material = new THREE.MeshStandardMaterial({ color: colors.skeleton, roughness: 0.28, depthTest: false });
+  const material = new THREE.MeshStandardMaterial({ color: colors.skeleton, roughness: 0.28, transparent: true, depthTest: false });
   const joints = new THREE.InstancedMesh(sphere, material, points.length);
   const dummy = new THREE.Object3D();
   points.forEach((point, index) => {
@@ -79,7 +76,7 @@ function addFreeFormBones(group, positions, rotations) {
   const sphereMaterial = new THREE.MeshStandardMaterial({
     color: colors.bone,
     emissive: colors.bone,
-    emissiveIntensity: darkMode ? 0.24 : 0.05,
+    emissiveIntensity: 0.12,
     roughness: 0.22,
     transparent: true,
     opacity: 0.9,
@@ -103,9 +100,7 @@ function addFreeFormBones(group, positions, rotations) {
   const tipLength = axisLength - shaftLength;
   const shaftGeometry = new THREE.CylinderGeometry(0.002, 0.002, shaftLength, 7);
   const tipGeometry = new THREE.ConeGeometry(0.0052, tipLength, 8);
-  const axisColors = darkMode
-    ? [0xff766e, 0x73d58c, 0x7da9ff]
-    : [0xd94b45, 0x329455, 0x4779d4];
+  const axisColors = [0x003c85, 0x0071e3, 0x76bbff];
   const localY = new THREE.Vector3(0, 1, 0);
   const origin = new THREE.Vector3();
   const direction = new THREE.Vector3();
@@ -140,10 +135,16 @@ function addFreeFormBones(group, positions, rotations) {
   return spheres;
 }
 
-async function loadActorAsset(url) {
+const actorBuffers = new Map();
+async function fetchActor(url) {
   const response = await fetch(url);
   if (!response.ok) throw new Error(`Actor asset request failed (${response.status})`);
-  const buffer = await response.arrayBuffer();
+  return response.arrayBuffer();
+}
+
+async function loadActorAsset(url, { monochrome = false } = {}) {
+  if (!actorBuffers.has(url)) actorBuffers.set(url, fetchActor(url));
+  const buffer = await actorBuffers.get(url);
   const view = new DataView(buffer);
   const magic = String.fromCharCode(...new Uint8Array(buffer, 0, 4));
   const version = view.getUint32(4, true);
@@ -170,19 +171,18 @@ async function loadActorAsset(url) {
 
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute("position", new THREE.BufferAttribute(positions, 3));
-  geometry.setAttribute("color", new THREE.BufferAttribute(pointColors, 3, true));
   geometry.computeBoundingBox();
-  const material = new THREE.PointsMaterial({
-    size: 0.02,
-    vertexColors: true,
-    transparent: true,
-    opacity: 0.62,
-    sizeAttenuation: true,
-    depthWrite: false,
-  });
-  const cloud = new THREE.Points(geometry, material);
+  const cloud = monochrome ? actorCloud(geometry, pointColors) : new THREE.Points(
+    geometry.setAttribute("color", new THREE.BufferAttribute(pointColors, 3, true)),
+    new THREE.PointsMaterial({
+      size: .02, vertexColors: true, transparent: true, opacity: .62, depthWrite: false,
+    })
+  );
+  cloud.name = "points";
   const actor = new THREE.Group();
-  actor.add(cloud);
+  const rig = new THREE.Group();
+  rig.name = "rig";
+  actor.add(cloud, rig);
 
   const joints = Array.from({ length: jointCount }, (_, index) =>
     Array.from(jointPositions.subarray(index * 3, index * 3 + 3))
@@ -190,8 +190,8 @@ async function loadActorAsset(url) {
   const edges = Array.from({ length: edgeCount }, (_, index) =>
     Array.from(edgeIndices.subarray(index * 2, index * 2 + 2))
   );
-  addSkeleton(actor, joints, edges, 0.34);
-  addFreeFormBones(actor, bonePositions, boneRotations);
+  addSkeleton(rig, joints, edges, .34);
+  addFreeFormBones(rig, bonePositions, boneRotations);
 
   const box = geometry.boundingBox;
   const center = box.getCenter(new THREE.Vector3());
@@ -211,107 +211,108 @@ async function loadActorAsset(url) {
 }
 
 function addStudio(scene) {
-  scene.add(new THREE.HemisphereLight(0xf3f6f1, 0x718a81, 2.2));
+  scene.add(new THREE.HemisphereLight(0xffffff, 0x8294b5, 2.2));
   const key = new THREE.DirectionalLight(0xffffff, 2.8);
   key.position.set(3, 4, 5);
   scene.add(key);
-  const rim = new THREE.DirectionalLight(colors.orange, 1.4);
+  const rim = new THREE.DirectionalLight(colors.blue, 1.4);
   rim.position.set(-4, 1, -3);
   scene.add(rim);
 }
 
-function initHero() {
+async function initHero() {
   const canvas = document.querySelector("#research-scene");
   if (!canvas) return;
   const host = canvas.parentElement;
+  const controls = host.parentElement.querySelector(".scene-modes");
   const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true });
-  renderer.outputColorSpace = THREE.SRGBColorSpace;
   const scene = new THREE.Scene();
-  const camera = new THREE.OrthographicCamera(-3, 3, 3, -3, 0.1, 40);
-  camera.userData.viewHeight = 6.15;
-  camera.position.set(0, 0, 10);
-  camera.lookAt(0, 0, 0);
-  const rig = new THREE.Group();
-  rig.rotation.set(0, 0, 0);
-  scene.add(rig);
-
-  const fallback = new THREE.Group();
-  const cloud = makeSoftPoints(3000, () => {
-    const t = Math.random();
-    const y = (t - 0.5) * 5.1;
-    const envelope = Math.sin(Math.PI * t);
-    const radius = (0.18 + 1.12 * envelope) * (0.76 + 0.24 * Math.cos(3 * Math.PI * t));
-    const angle = Math.random() * Math.PI * 2;
-    const shell = Math.sqrt(Math.random());
-    return {
-      x: Math.cos(angle) * radius * shell + 0.27 * Math.sin(t * Math.PI * 1.5),
-      y,
-      z: Math.sin(angle) * radius * shell * 0.7,
-      mix: 0.12 + t * 0.46,
-    };
-  });
-  fallback.add(cloud);
-
-  const joints = [[.12,-2.2,0],[.06,-1.35,0],[-.02,-.4,0],[.02,.5,0],[.16,1.38,0],[.36,2.13,0],[-.55,.68,0],[-1.17,.2,0],[-1.58,-.38,0],[.64,.76,0],[1.19,.28,0],[1.54,-.3,0]];
-  addSkeleton(fallback, joints, [[0,1],[1,2],[2,3],[3,4],[4,5],[3,6],[6,7],[7,8],[3,9],[9,10],[10,11]], 1.1);
-  rig.add(fallback);
+  const camera = new THREE.OrthographicCamera(-3, 3, 3, -3, .1, 40);
+  camera.userData.viewHeight = 5.75;
+  camera.position.set(0, 1.85, 10);
+  camera.lookAt(0, .07, 0);
+  const pivot = new THREE.Group();
+  scene.add(pivot);
+  const orbit = addCaptureSpace(scene);
   addStudio(scene);
 
-  loadActorAsset(canvas.dataset.actorAsset || "/assets/actor01-frame773.d3dg")
-    .then((actor) => {
-      rig.remove(fallback);
-      rig.add(actor);
-      host.dataset.asset = "actorshq";
-    })
-    .catch((error) => {
-      console.warn("Using procedural hero fallback:", error);
-      host.dataset.asset = "fallback";
-    });
-
-  let pointerX = 0;
-  let dragging = false;
-  let dragRotation = 0;
-  let previousX = 0;
-  canvas.addEventListener("pointermove", (event) => {
-    const rect = host.getBoundingClientRect();
-    pointerX = ((event.clientX - rect.left) / rect.width - .5) * 2;
-    if (dragging) {
-      dragRotation += (event.clientX - previousX) * .009;
-      previousX = event.clientX;
+  const actor = await loadActorAsset(canvas.dataset.actorAsset, {monochrome: true});
+  const cloud = actor.getObjectByName("points");
+  const rig = actor.getObjectByName("rig");
+  pivot.add(actor);
+  let opacity = .86;
+  function selectMode(mode) {
+    for (const button of controls.children) {
+      button.setAttribute("aria-pressed", String(button.dataset.mode === mode));
     }
+    rig.visible = mode !== "points";
+    opacity = mode === "rig" ? 0 : mode === "both" ? .17 : .86;
+    if (reducedMotion) cloud.material.uniforms.opacity.value = opacity;
+    render();
+  }
+  controls.addEventListener("click", event => {
+    if (event.target.dataset.mode) selectMode(event.target.dataset.mode);
   });
-  canvas.addEventListener("pointerdown", (event) => {
+  let yaw = -.41;
+  let dragging = false;
+  let lastX = 0;
+  let visible = false;
+  let lastTime = 0;
+  let animation = 0;
+  pivot.rotation.y = yaw;
+  function render(now = performance.now()) {
+    cancelAnimationFrame(animation);
+    if (!visible) return;
+    const dt = Math.min(now - lastTime, 60) / 1000;
+    lastTime = now;
+    if (!reducedMotion && !dragging) yaw += dt * .078;
+    pivot.rotation.y = yaw;
+    orbit.rotation.y = Math.sin(yaw) * .34;
+    const alpha = cloud.material.uniforms.opacity;
+    alpha.value += (opacity - alpha.value) * (1 - Math.exp(-16 * dt));
+    cloud.visible = alpha.value > .002;
+    renderer.render(scene, camera);
+    if (controls.hidden) {
+      host.dataset.asset = "actorshq";
+      controls.hidden = false;
+    }
+    if (!reducedMotion) animation = requestAnimationFrame(render);
+  }
+  canvas.addEventListener("pointerdown", event => {
     if (!event.isPrimary) return;
     dragging = true;
-    previousX = event.clientX;
+    lastX = event.clientX;
     canvas.setPointerCapture(event.pointerId);
   });
-  const endDrag = (event) => {
-    dragging = false;
-    if (canvas.hasPointerCapture(event.pointerId)) canvas.releasePointerCapture(event.pointerId);
-  };
-  canvas.addEventListener("pointerup", endDrag);
-  canvas.addEventListener("pointercancel", endDrag);
-  new ResizeObserver(() => fitRenderer(renderer, camera, host)).observe(host);
-  fitRenderer(renderer, camera, host);
-
-  const clock = new THREE.Clock();
-  let heroVisible = true;
-  new IntersectionObserver(([entry]) => { heroVisible = entry.isIntersecting; }, { rootMargin: "120px" }).observe(host);
-  function render() {
-    if (!heroVisible) {
-      requestAnimationFrame(render);
-      return;
-    }
-    const t = reducedMotion ? 0 : clock.getElapsedTime();
-    const targetY = dragRotation + t * .075 + pointerX * .055;
-    rig.rotation.y += (targetY - rig.rotation.y) * .045;
-    rig.rotation.x += (0 - rig.rotation.x) * .06;
-    rig.rotation.z += (0 - rig.rotation.z) * .06;
-    renderer.render(scene, camera);
-    requestAnimationFrame(render);
-  }
-  render();
+  canvas.addEventListener("pointermove", event => {
+    if (!dragging || !event.isPrimary) return;
+    yaw += (event.clientX - lastX) * .012;
+    lastX = event.clientX;
+    render();
+  });
+  canvas.addEventListener("lostpointercapture", () => { dragging = false; });
+  canvas.addEventListener("keydown", event => {
+    if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+    event.preventDefault();
+    yaw += (event.key === "ArrowLeft" ? -1 : 1) * Math.PI / 12;
+    render();
+  });
+  new ResizeObserver(() => {
+    fitRenderer(renderer, camera, host);
+    cloud.material.uniforms.diameter.value = Math.min(2.45, host.clientHeight / 245);
+    render();
+  }).observe(host);
+  new IntersectionObserver(([entry]) => {
+    visible = entry.isIntersecting;
+    render();
+  }).observe(host);
+  canvas.addEventListener("webglcontextlost", () => {
+    cancelAnimationFrame(animation);
+    host.dataset.asset = "fallback";
+    controls.hidden = true;
+  });
+  canvas.addEventListener("webglcontextrestored", () => render());
+  selectMode("points");
 }
 
 function createSkelebonesScene(group) {
@@ -343,7 +344,7 @@ function createAvatarScene(group) {
 }
 
 function createHashfieldScene(group) {
-  const planeMaterial = new THREE.MeshBasicMaterial({ color: colors.green, transparent: true, opacity: .12, side: THREE.DoubleSide, wireframe: true });
+  const planeMaterial = new THREE.MeshBasicMaterial({ color: colors.blue, transparent: true, opacity: .12, side: THREE.DoubleSide, wireframe: true });
   for (let i = -1; i <= 1; i += 1) {
     const plane = new THREE.Mesh(new THREE.PlaneGeometry(1.9, 1.9, 8, 8), planeMaterial);
     plane.rotation.set(-.35, -.55, 0);
@@ -351,7 +352,7 @@ function createHashfieldScene(group) {
     group.add(plane);
   }
   const cubeGeometry = new THREE.BoxGeometry(.11, .11, .11);
-  const cubes = new THREE.InstancedMesh(cubeGeometry, new THREE.MeshStandardMaterial({ color: colors.orange, roughness: .5 }), 34);
+  const cubes = new THREE.InstancedMesh(cubeGeometry, new THREE.MeshStandardMaterial({ color: colors.blue, roughness: .5 }), 34);
   const dummy = new THREE.Object3D();
   for (let i = 0; i < 34; i += 1) {
     dummy.position.set((Math.random()-.5)*1.55, (Math.random()-.5)*1.55, (Math.random()-.5)*1.1);
@@ -375,26 +376,24 @@ function normalizeModel(model, group) {
 
 function initProjectRoom(stage) {
   if (stage.dataset.initialized) return;
-  stage.dataset.initialized = "true";
   const canvas = stage.querySelector("canvas");
   const room = stage.querySelector(".project-room");
   const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true });
+  stage.dataset.initialized = "true";
   renderer.outputColorSpace = THREE.SRGBColorSpace;
-  renderer.shadowMap.enabled = true;
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(31, 1, .1, 30);
-  camera.position.set(0, .2, 5.2);
+  camera.position.set(0, .2, 5.65);
+  camera.lookAt(0, -.05, 0);
   const group = new THREE.Group();
   group.rotation.set(-.04, -.22, 0);
   scene.add(group);
   addStudio(scene);
 
-  const pedestal = new THREE.Mesh(new THREE.CylinderGeometry(.82, 1.0, .13, 48), new THREE.MeshStandardMaterial({ color: darkMode ? 0x41584f : 0xbacbc3, roughness: .8 }));
+  const pedestal = new THREE.Mesh(new THREE.CylinderGeometry(.82, 1.0, .13, 48), new THREE.MeshStandardMaterial({ color: 0xcedef2, roughness: .8 }));
   pedestal.position.y = -1.28;
-  pedestal.receiveShadow = true;
   scene.add(pedestal);
 
-  let animatedObject;
   const modelUrl = stage.dataset.model;
   const actorAssetUrl = stage.dataset.asset;
   if (actorAssetUrl) {
@@ -404,28 +403,26 @@ function initProjectRoom(stage) {
     loadActorAsset(actorAssetUrl)
       .then((actor) => {
         actorFrame.add(actor);
-        animatedObject = actorFrame;
         room.dataset.asset = "actorshq";
       })
       .catch((error) => {
         console.warn("Using procedural publication fallback:", error);
         group.remove(actorFrame);
-        animatedObject = createSkelebonesScene(group);
+        createSkelebonesScene(group);
         room.dataset.asset = "fallback";
       });
   } else if (modelUrl) {
-    new GLTFLoader().load(modelUrl, (gltf) => {
+    import("three/addons/loaders/GLTFLoader.js").then(({ GLTFLoader }) => new GLTFLoader().load(modelUrl, (gltf) => {
       normalizeModel(gltf.scene, group);
-      animatedObject = gltf.scene;
-    }, undefined, () => { animatedObject = createSkelebonesScene(group); });
-  } else if (stage.dataset.scene === "avatar") animatedObject = createAvatarScene(group);
-  else if (stage.dataset.scene === "hashfield") animatedObject = createHashfieldScene(group);
-  else animatedObject = createSkelebonesScene(group);
+    })).catch(() => { createSkelebonesScene(group); });
+  } else if (stage.dataset.scene === "avatar") createAvatarScene(group);
+  else if (stage.dataset.scene === "hashfield") createHashfieldScene(group);
+  else createSkelebonesScene(group);
 
   new ResizeObserver(() => fitRenderer(renderer, camera, room)).observe(room);
   fitRenderer(renderer, camera, room);
   const clock = new THREE.Clock();
-  let wasActive = true;
+  let inView = false;
   let dragging = false;
   let previousX = 0;
   let targetRotation = group.rotation.y;
@@ -449,7 +446,10 @@ function initProjectRoom(stage) {
   canvas.style.cursor = "grab";
   canvas.addEventListener("pointerup", endDrag);
   canvas.addEventListener("pointercancel", endDrag);
+  let raf = 0;
   function render() {
+    cancelAnimationFrame(raf);
+    if (!inView) return;
     const hoverActive = finePointer.matches && stage.matches(":hover") && !stage.classList.contains("suppress-hover");
     const active = hoverActive || stage.classList.contains("is-open") || stage.classList.contains("is-closing");
     if (active) {
@@ -457,12 +457,16 @@ function initProjectRoom(stage) {
       if (!reducedMotion && !dragging) targetRotation += .0035;
       group.rotation.y += (targetRotation - group.rotation.y) * .12;
       group.position.y = reducedMotion ? 0 : Math.sin(t * 1.2) * .018;
+      renderer.render(scene, camera);
+      raf = requestAnimationFrame(render);
     }
-    if (active || wasActive) renderer.render(scene, camera);
-    wasActive = active;
-    requestAnimationFrame(render);
   }
-  render();
+  new IntersectionObserver(([entry]) => {
+    inView = entry.isIntersecting;
+    render();
+  }).observe(stage);
+  stage.addEventListener("pointerenter", render);
+  new MutationObserver(render).observe(stage, {attributes: true, attributeFilter: ["class"]});
 }
 
 function setRoomOpen(stage, open) {
@@ -484,51 +488,65 @@ function setRoomOpen(stage, open) {
     window.setTimeout(finishClosing, reducedMotion ? 30 : 1000);
   }
   door?.setAttribute("aria-expanded", String(open));
+  stage.closest(".publication-card").querySelector(".room-toggle")?.setAttribute("aria-expanded", String(open));
   stage.querySelector(".project-room")?.setAttribute("aria-hidden", String(!open));
-  const hint = stage.querySelector(".room-hint");
-  if (hint) {
-    hint.dataset.defaultText ||= hint.textContent;
-    hint.textContent = open ? "Click outside to close" : hint.dataset.defaultText;
-  }
-  if (open) initProjectRoom(stage);
 }
 
 const finePointer = window.matchMedia("(hover: hover) and (pointer: fine)");
 
-document.querySelectorAll("[data-project-room]").forEach((stage) => {
+function enableRoom(stage) {
   const door = stage.querySelector(".publication-door");
   const toggle = stage.closest(".publication-card")?.querySelector(".room-toggle");
-  stage.addEventListener("pointerenter", () => initProjectRoom(stage), { once: true });
-  stage.addEventListener("focusin", () => initProjectRoom(stage), { once: true });
+  stage.classList.add("is-interactive");
+  door.disabled = false;
+  const prepare = () => {
+    try {
+      initProjectRoom(stage);
+    } catch (error) {
+      console.warn("3D preview unavailable", error);
+      stage.classList.remove("is-interactive");
+      door.disabled = true;
+    }
+  };
+  stage.addEventListener("pointerenter", prepare, { once: true });
+  stage.addEventListener("focusin", prepare, { once: true });
   stage.addEventListener("pointerleave", () => {
     if (!finePointer.matches) return;
     stage.classList.remove("suppress-hover");
   });
 
   const toggleRoom = () => {
+    prepare();
+    if (door.disabled) return;
     const willOpen = !stage.classList.contains("is-open");
     if (!willOpen && finePointer.matches && stage.matches(":hover")) {
       stage.classList.add("suppress-hover");
     }
     setRoomOpen(stage, willOpen);
-    if (!willOpen) door?.blur();
+    if (willOpen) stage.querySelector(".room-close").focus({ preventScroll: true });
+    else if (document.activeElement !== toggle) door.focus({ preventScroll: true });
   };
 
   door?.addEventListener("click", toggleRoom);
   toggle?.addEventListener("click", toggleRoom);
+  stage.querySelector(".room-close").addEventListener("click", toggleRoom);
   document.addEventListener("pointerdown", (event) => {
     if (!stage.classList.contains("is-open")) return;
     if (stage.contains(event.target) || toggle?.contains(event.target)) return;
     setRoomOpen(stage, false);
   });
-});
+}
 
 document.addEventListener("keydown", (event) => {
   if (event.key !== "Escape") return;
   document.querySelectorAll("[data-project-room].is-open").forEach((stage) => {
     setRoomOpen(stage, false);
-    stage.querySelector(".publication-door")?.blur();
+    stage.querySelector(".publication-door")?.focus({ preventScroll: true });
   });
 });
 
-initHero();
+initHero().then(() => document.querySelectorAll("[data-project-room]").forEach(enableRoom)).catch(error => {
+  console.warn("3D scene unavailable", error);
+  document.querySelector(".actor-stage")?.setAttribute("data-asset", "fallback");
+});
+initKnot(reducedMotion);
