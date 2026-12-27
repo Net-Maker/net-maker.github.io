@@ -1,0 +1,14 @@
+/* Shared by Hugo Blox, the homepage, and its point-cloud renderer. */
+:root {
+  --color-primary-50: 253 247 244;
+  --color-primary-100: 250 232 222;
+  --color-primary-200: 246 202 181;
+  --color-primary-300: 243 161 129;
+  --color-primary-400: 228 119 86;
+  --color-primary-500: 201 84 55;
+  --color-primary-600: 174 65 43;
+  --color-primary-700: 145 51 34;
+  --color-primary-800: 119 44 32;
+  --color-primary-900: 91 40 32;
+  --color-primary-950: 60 29 25;
+}

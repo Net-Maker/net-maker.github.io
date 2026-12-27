@@ -41,7 +41,7 @@
   authors: "<strong>Jiaxin Wang</strong>, Weichen Dai, Kangcheng Ma, Wanzeng Kong"
   venue: "Applied Sciences"
   year: "2024"
-  image: "/images/hashrf.svg"
+  image: "/images/hashrf.svg?v=terracotta-1"
   image_alt: "Abstract visualization of HashRF combining low-rank planes with a multi-resolution hash encoding."
   summary: "A compact radiance field that combines low-rank tensor decomposition with multi-resolution hash encoding to preserve fine detail using fewer parameters."
   primary_url: "https://doi.org/10.3390/app142311277"

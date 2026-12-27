@@ -6,10 +6,10 @@
 # Appearance
 appearance:
   mode: light
-  color: blue
+  color: terracotta
 
 # Increment when homepage static assets change so browsers do not reuse stale files.
-asset_version: "research-blue-v1"
+asset_version: "research-terracotta-v1"
 
 # SEO
 marketing:
