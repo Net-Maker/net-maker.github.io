@@ -35,7 +35,7 @@
 
       <div class="hero-visual">
         <div class="actor-stage">
-          <img class="actor-poster" src="/images/actor01-blue.png" alt="A human figure reconstructed as a blue point cloud" width="1058" height="900">
+          <img class="actor-poster" src="/images/actor01-terracotta.png" alt="A human figure reconstructed as a point cloud" width="1058" height="900">
           <canvas id="research-scene" data-actor-asset="/assets/actor01-frame773.d3dg?v=20260806" tabindex="0" aria-label="3D human reconstruction. Drag or use the left and right arrow keys to rotate."></canvas>
         </div>
         <div class="scene-modes" role="group" aria-label="3D representation" hidden>
@@ -84,7 +84,7 @@
       <article class="publication-card{{ if .featured }} publication-card-featured{{ end }}">
         <div class="project-stage{{ if not .interactive }} project-stage-static{{ end }}"{{ if .interactive }} data-project-room data-scene="{{ .scene }}" data-model="{{ .model | default "" }}" data-asset="{{ .asset | default "" }}"{{ end }}>
           {{ if .interactive }}
-          <div class="project-room" aria-hidden="true">
+          <div class="project-room" aria-hidden="true" inert>
             <canvas class="project-room-canvas"></canvas>
             <button type="button" class="room-close" aria-label="Close the 3D scene">{{ partial "functions/get_icon" (dict "name" "x-mark" "attributes" "aria-hidden=true") }}</button>
             <span class="room-label">{{ .short_title }} / 3D study</span>

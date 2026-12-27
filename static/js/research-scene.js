@@ -1,13 +1,7 @@
 import * as THREE from "three";
-import { actorCloud, addCaptureSpace, initKnot } from "./research-art.js";
+import { actorCloud, addCaptureSpace, colors, initKnot } from "research-art";
 
 const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-const colors = {
-  blue: 0x0071e3,
-  pale: 0xbadfff,
-  skeleton: 0x0045af,
-  bone: 0x45a5ff,
-};
 
 function fitRenderer(renderer, camera, host) {
   const { width, height } = host.getBoundingClientRect();
@@ -27,7 +21,7 @@ function fitRenderer(renderer, camera, host) {
   camera.updateProjectionMatrix();
 }
 
-function makeSoftPoints(count, sampler, colorA = colors.blue, colorB = colors.pale) {
+function makeSoftPoints(count, sampler, colorA = colors.accent, colorB = colors.pale) {
   const positions = new Float32Array(count * 3);
   const pointColors = new Float32Array(count * 3);
   const a = new THREE.Color(colorA);
@@ -100,7 +94,7 @@ function addFreeFormBones(group, positions, rotations) {
   const tipLength = axisLength - shaftLength;
   const shaftGeometry = new THREE.CylinderGeometry(0.002, 0.002, shaftLength, 7);
   const tipGeometry = new THREE.ConeGeometry(0.0052, tipLength, 8);
-  const axisColors = [0x003c85, 0x0071e3, 0x76bbff];
+  const axisColors = [colors.skeleton, colors.accent, colors.highlight];
   const localY = new THREE.Vector3(0, 1, 0);
   const origin = new THREE.Vector3();
   const direction = new THREE.Vector3();
@@ -211,11 +205,11 @@ async function loadActorAsset(url, { monochrome = false } = {}) {
 }
 
 function addStudio(scene) {
-  scene.add(new THREE.HemisphereLight(0xffffff, 0x8294b5, 2.2));
+  scene.add(new THREE.HemisphereLight(0xffffff, 0xa19690, 2.2));
   const key = new THREE.DirectionalLight(0xffffff, 2.8);
   key.position.set(3, 4, 5);
   scene.add(key);
-  const rim = new THREE.DirectionalLight(colors.blue, 1.4);
+  const rim = new THREE.DirectionalLight(colors.accent, 1.4);
   rim.position.set(-4, 1, -3);
   scene.add(rim);
 }
@@ -344,7 +338,7 @@ function createAvatarScene(group) {
 }
 
 function createHashfieldScene(group) {
-  const planeMaterial = new THREE.MeshBasicMaterial({ color: colors.blue, transparent: true, opacity: .12, side: THREE.DoubleSide, wireframe: true });
+  const planeMaterial = new THREE.MeshBasicMaterial({ color: colors.accent, transparent: true, opacity: .12, side: THREE.DoubleSide, wireframe: true });
   for (let i = -1; i <= 1; i += 1) {
     const plane = new THREE.Mesh(new THREE.PlaneGeometry(1.9, 1.9, 8, 8), planeMaterial);
     plane.rotation.set(-.35, -.55, 0);
@@ -352,7 +346,7 @@ function createHashfieldScene(group) {
     group.add(plane);
   }
   const cubeGeometry = new THREE.BoxGeometry(.11, .11, .11);
-  const cubes = new THREE.InstancedMesh(cubeGeometry, new THREE.MeshStandardMaterial({ color: colors.blue, roughness: .5 }), 34);
+  const cubes = new THREE.InstancedMesh(cubeGeometry, new THREE.MeshStandardMaterial({ color: colors.accent, roughness: .5 }), 34);
   const dummy = new THREE.Object3D();
   for (let i = 0; i < 34; i += 1) {
     dummy.position.set((Math.random()-.5)*1.55, (Math.random()-.5)*1.55, (Math.random()-.5)*1.1);
@@ -374,12 +368,10 @@ function normalizeModel(model, group) {
   group.add(model);
 }
 
-function initProjectRoom(stage) {
-  if (stage.dataset.initialized) return;
+async function initProjectRoom(stage) {
   const canvas = stage.querySelector("canvas");
   const room = stage.querySelector(".project-room");
   const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true });
-  stage.dataset.initialized = "true";
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(31, 1, .1, 30);
@@ -390,7 +382,7 @@ function initProjectRoom(stage) {
   scene.add(group);
   addStudio(scene);
 
-  const pedestal = new THREE.Mesh(new THREE.CylinderGeometry(.82, 1.0, .13, 48), new THREE.MeshStandardMaterial({ color: 0xcedef2, roughness: .8 }));
+  const pedestal = new THREE.Mesh(new THREE.CylinderGeometry(.82, 1.0, .13, 48), new THREE.MeshStandardMaterial({ color: 0xe3dcd8, roughness: .8 }));
   pedestal.position.y = -1.28;
   scene.add(pedestal);
 
@@ -400,28 +392,28 @@ function initProjectRoom(stage) {
     const actorFrame = new THREE.Group();
     actorFrame.scale.setScalar(.48);
     group.add(actorFrame);
-    loadActorAsset(actorAssetUrl)
-      .then((actor) => {
-        actorFrame.add(actor);
-        room.dataset.asset = "actorshq";
-      })
-      .catch((error) => {
-        console.warn("Using procedural publication fallback:", error);
-        group.remove(actorFrame);
-        createSkelebonesScene(group);
-        room.dataset.asset = "fallback";
-      });
+    try {
+      actorFrame.add(await loadActorAsset(actorAssetUrl));
+      room.dataset.asset = "actorshq";
+    } catch (error) {
+      console.warn("Using procedural publication fallback:", error);
+      group.remove(actorFrame);
+      createSkelebonesScene(group);
+      room.dataset.asset = "fallback";
+    }
   } else if (modelUrl) {
-    import("three/addons/loaders/GLTFLoader.js").then(({ GLTFLoader }) => new GLTFLoader().load(modelUrl, (gltf) => {
-      normalizeModel(gltf.scene, group);
-    })).catch(() => { createSkelebonesScene(group); });
+    const { GLTFLoader } = await import("three/addons/loaders/GLTFLoader.js");
+    const gltf = await new GLTFLoader().loadAsync(modelUrl);
+    normalizeModel(gltf.scene, group);
   } else if (stage.dataset.scene === "avatar") createAvatarScene(group);
   else if (stage.dataset.scene === "hashfield") createHashfieldScene(group);
   else createSkelebonesScene(group);
 
-  new ResizeObserver(() => fitRenderer(renderer, camera, room)).observe(room);
+  // Render a complete frame behind the cover before starting the reveal.
   fitRenderer(renderer, camera, room);
-  const clock = new THREE.Clock();
+  renderer.render(scene, camera);
+  let lastFrame = 0;
+  let elapsed = 0;
   let inView = false;
   let dragging = false;
   let previousX = 0;
@@ -437,6 +429,7 @@ function initProjectRoom(stage) {
     if (!dragging) return;
     targetRotation += (event.clientX - previousX) * .012;
     previousX = event.clientX;
+    if (reducedMotion) render();
   });
   const endDrag = (event) => {
     dragging = false;
@@ -447,103 +440,93 @@ function initProjectRoom(stage) {
   canvas.addEventListener("pointerup", endDrag);
   canvas.addEventListener("pointercancel", endDrag);
   let raf = 0;
-  function render() {
+  function render(now = performance.now()) {
     cancelAnimationFrame(raf);
-    if (!inView) return;
-    const hoverActive = finePointer.matches && stage.matches(":hover") && !stage.classList.contains("suppress-hover");
-    const active = hoverActive || stage.classList.contains("is-open") || stage.classList.contains("is-closing");
-    if (active) {
-      const t = clock.getElapsedTime();
-      if (!reducedMotion && !dragging) targetRotation += .0035;
-      group.rotation.y += (targetRotation - group.rotation.y) * .12;
-      group.position.y = reducedMotion ? 0 : Math.sin(t * 1.2) * .018;
-      renderer.render(scene, camera);
-      raf = requestAnimationFrame(render);
+    if (!inView || !stage.classList.contains("is-open")) {
+      lastFrame = 0;
+      return;
     }
+    const dt = lastFrame ? Math.min(60, now - lastFrame) / 1000 : 0;
+    lastFrame = now;
+    elapsed += dt;
+    if (!reducedMotion && !dragging) targetRotation += .21 * dt;
+    group.rotation.y += (targetRotation - group.rotation.y) * (reducedMotion ? 1 : 1 - Math.exp(-9 * dt));
+    group.position.y = reducedMotion ? 0 : Math.sin(elapsed * 1.2) * .018;
+    renderer.render(scene, camera);
+    if (!reducedMotion) raf = requestAnimationFrame(render);
   }
+  new ResizeObserver(() => {
+    fitRenderer(renderer, camera, room);
+    renderer.render(scene, camera);
+  }).observe(room);
   new IntersectionObserver(([entry]) => {
     inView = entry.isIntersecting;
     render();
   }).observe(stage);
-  stage.addEventListener("pointerenter", render);
-  new MutationObserver(render).observe(stage, {attributes: true, attributeFilter: ["class"]});
+  return render;
 }
-
-function setRoomOpen(stage, open) {
-  const wasOpen = stage.classList.contains("is-open");
-  const door = stage.querySelector(".publication-door");
-  if (open) {
-    stage.classList.remove("is-closing");
-    stage.classList.add("is-open");
-  } else if (wasOpen) {
-    stage.classList.remove("is-open");
-    stage.classList.add("is-closing");
-    const finishClosing = () => stage.classList.remove("is-closing");
-    const handleAnimationEnd = (event) => {
-      if (event.animationName !== "project-door-exit") return;
-      door?.removeEventListener("animationend", handleAnimationEnd);
-      finishClosing();
-    };
-    door?.addEventListener("animationend", handleAnimationEnd);
-    window.setTimeout(finishClosing, reducedMotion ? 30 : 1000);
-  }
-  door?.setAttribute("aria-expanded", String(open));
-  stage.closest(".publication-card").querySelector(".room-toggle")?.setAttribute("aria-expanded", String(open));
-  stage.querySelector(".project-room")?.setAttribute("aria-hidden", String(!open));
-}
-
-const finePointer = window.matchMedia("(hover: hover) and (pointer: fine)");
 
 function enableRoom(stage) {
   const door = stage.querySelector(".publication-door");
-  const toggle = stage.closest(".publication-card")?.querySelector(".room-toggle");
+  const toggle = stage.closest(".publication-card").querySelector(".room-toggle");
+  const room = stage.querySelector(".project-room");
+  const close = room.querySelector(".room-close");
   stage.classList.add("is-interactive");
   door.disabled = false;
-  const prepare = () => {
-    try {
-      initProjectRoom(stage);
-    } catch (error) {
+  let ready;
+  let requested = false;
+  let opener;
+
+  function prepare() {
+    ready ??= initProjectRoom(stage).catch(error => {
       console.warn("3D preview unavailable", error);
       stage.classList.remove("is-interactive");
       door.disabled = true;
-    }
-  };
-  stage.addEventListener("pointerenter", prepare, { once: true });
-  stage.addEventListener("focusin", prepare, { once: true });
-  stage.addEventListener("pointerleave", () => {
-    if (!finePointer.matches) return;
-    stage.classList.remove("suppress-hover");
-  });
+    });
+    return ready;
+  }
 
-  const toggleRoom = () => {
+  async function setOpen(open, trigger) {
+    requested = open;
+    if (open) opener = trigger;
+    const render = await prepare();
+    // A second click or Escape can cancel a request while WebGL warms up.
+    if (!render || requested !== open || stage.classList.contains("is-open") === open) return;
+
+    stage.classList.toggle("suppress-hover", !open && stage.matches(":hover"));
+    stage.classList.toggle("is-open", open);
+    door.setAttribute("aria-expanded", String(open));
+    toggle.setAttribute("aria-expanded", String(open));
+    door.tabIndex = open ? -1 : 0;
+    if (!open && room.contains(document.activeElement)) opener.focus({ preventScroll: true });
+    room.inert = !open;
+    room.setAttribute("aria-hidden", String(!open));
+    if (open) close.focus({ preventScroll: true });
+    render();
+  }
+
+  // Warm up once as the paper approaches the viewport, also covering touch.
+  const proximity = new IntersectionObserver(([entry], observer) => {
+    if (!entry.isIntersecting) return;
+    observer.disconnect();
     prepare();
-    if (door.disabled) return;
-    const willOpen = !stage.classList.contains("is-open");
-    if (!willOpen && finePointer.matches && stage.matches(":hover")) {
-      stage.classList.add("suppress-hover");
-    }
-    setRoomOpen(stage, willOpen);
-    if (willOpen) stage.querySelector(".room-close").focus({ preventScroll: true });
-    else if (document.activeElement !== toggle) door.focus({ preventScroll: true });
-  };
-
-  door?.addEventListener("click", toggleRoom);
-  toggle?.addEventListener("click", toggleRoom);
-  stage.querySelector(".room-close").addEventListener("click", toggleRoom);
-  document.addEventListener("pointerdown", (event) => {
-    if (!stage.classList.contains("is-open")) return;
-    if (stage.contains(event.target) || toggle?.contains(event.target)) return;
-    setRoomOpen(stage, false);
+  }, { rootMargin: "240px" });
+  proximity.observe(stage);
+  stage.addEventListener("pointerleave", () => stage.classList.remove("suppress-hover"));
+  for (const trigger of [door, toggle]) {
+    trigger.addEventListener("click", () => setOpen(!requested, trigger));
+  }
+  stage.addEventListener("click", event => {
+    if (event.target === stage && !requested && !door.disabled) setOpen(true, door);
+  });
+  close.addEventListener("click", () => setOpen(false));
+  document.addEventListener("pointerdown", event => {
+    if (requested && !stage.contains(event.target) && !toggle.contains(event.target)) setOpen(false);
+  });
+  document.addEventListener("keydown", event => {
+    if (requested && event.key === "Escape") setOpen(false);
   });
 }
-
-document.addEventListener("keydown", (event) => {
-  if (event.key !== "Escape") return;
-  document.querySelectorAll("[data-project-room].is-open").forEach((stage) => {
-    setRoomOpen(stage, false);
-    stage.querySelector(".publication-door")?.focus({ preventScroll: true });
-  });
-});
 
 initHero().then(() => document.querySelectorAll("[data-project-room]").forEach(enableRoom)).catch(error => {
   console.warn("3D scene unavailable", error);
